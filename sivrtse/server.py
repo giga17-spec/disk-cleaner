@@ -26,13 +26,16 @@ SCANNER = Scanner()
 
 # Never deletable even if no other rule matches.
 PROTECTED = {
-    os.path.abspath(p) for p in [
+    hints.key(os.path.abspath(p)) for p in [
         "/", HOME, os.path.join(HOME, "Library"), os.path.join(HOME, "Desktop"),
         os.path.join(HOME, "Documents"), os.path.join(HOME, "Downloads"),
         "/Applications", "/Users", "/Library", "/opt", "/usr/local", "/home", "/var",
-        "C:\\", "C:\\Users", "C:\\Program Files", "C:\\Program Files (x86)",
+        "C:\\", "C:\\Users", "C:\\Program Files", "C:\\Program Files (x86)", "C:\\ProgramData",
+        os.path.join(HOME, "AppData"), os.path.join(HOME, "AppData", "Local"),
+        os.path.join(HOME, "AppData", "Roaming"), os.path.join(HOME, "OneDrive"),
     ]
 }
+TRASH_NAMES = {".trash", "$recycle.bin", ".trashes"}
 
 CHILDREN_LIMIT = {1: 400, 2: 60}
 
@@ -67,11 +70,8 @@ def list_volumes():
         except OSError:
             pass
     elif IS_WIN:
-        import string
-        for letter in string.ascii_uppercase:
-            p = "%s:\\" % letter
-            if os.path.exists(p):
-                add(p, "დისკი %s:" % letter)
+        for p, label in _win_drives():
+            add(p, "%s (%s)" % (label, p[:2]) if label else "დისკი %s" % p[:2])
     else:
         add("/", "/ (root)")
         real_fs = {"ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "vfat", "exfat", "ntfs", "ntfs3",
@@ -95,6 +95,25 @@ def list_volumes():
     except OSError:
         pass
     return vols
+
+
+def _win_drives():
+    """Fixed and removable drives with their labels, e.g. [("C:\\", "Windows")]."""
+    import ctypes
+    import string
+    k32 = ctypes.windll.kernel32
+    mask = k32.GetLogicalDrives()
+    out = []
+    for i, letter in enumerate(string.ascii_uppercase):
+        if not mask & (1 << i):
+            continue
+        root = "%s:\\" % letter
+        if k32.GetDriveTypeW(ctypes.c_wchar_p(root)) not in (2, 3):  # removable, fixed
+            continue
+        buf = ctypes.create_unicode_buffer(261)
+        ok = k32.GetVolumeInformationW(ctypes.c_wchar_p(root), buf, 261, None, None, None, None, 0)
+        out.append((root, buf.value if ok else ""))
+    return out
 
 
 def os_disk_usage(path):
@@ -166,8 +185,10 @@ def can_delete(node):
     if node is None or node.parent is None:
         return "სკანირების ძირეულ საქაღალდეს ვერ წაშლი"
     path = os.path.abspath(node.path())
-    if path in PROTECTED:
+    if hints.key(path) in PROTECTED:
         return "ეს საქაღალდე დაცულია: %s" % path
+    if node.name.lower() in TRASH_NAMES:
+        return "ნაგვის ყუთი დაცალე პირდაპირ (Finder-ში Empty Trash / Windows-ში Empty Recycle Bin)"
     if hints.is_system_path(path):
         return "სისტემური ფაილებია: %s" % path
     return None
@@ -317,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             if IS_MAC:
                 subprocess.Popen(["open", "-R", path])
             elif IS_WIN:
-                subprocess.Popen(["explorer", "/select,", path])
+                subprocess.Popen('explorer /select,"%s"' % path)
             else:
                 target = path if os.path.isdir(path) else os.path.dirname(path)
                 subprocess.Popen(["xdg-open", target])

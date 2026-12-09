@@ -57,10 +57,33 @@ class Node(object):
         return os.path.join(root, *reversed(parts))
 
 
+# Windows file attributes
+_REPARSE_POINT = 0x400        # junctions / symlinks ("Application Data" loops etc.)
+_CLOUD_ONLY = 0x1000 | 0x40000 | 0x400000  # OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS
+
+
+def _is_link_like(entry, st):
+    """Windows: True for junctions and symlinks, False for normal and cloud (OneDrive) items."""
+    if not getattr(st, "st_file_attributes", 0) & _REPARSE_POINT:
+        return False
+    tag = getattr(st, "st_reparse_tag", 0)
+    if tag:
+        return bool(tag & 0x20000000)  # "name surrogate" bit: mount points and symlinks
+    try:
+        if entry.is_symlink():
+            return True
+        is_junction = getattr(entry, "is_junction", None)  # Python 3.12+
+        return bool(is_junction and is_junction())
+    except OSError:
+        return True
+
+
 def _file_size(st):
     blocks = getattr(st, "st_blocks", None)
     if blocks is not None:
         return blocks * 512  # space actually allocated on disk
+    if getattr(st, "st_file_attributes", 0) & _CLOUD_ONLY:
+        return 0  # OneDrive / iCloud "online-only" file: takes no space on this disk
     return st.st_size
 
 
@@ -234,11 +257,15 @@ class Scanner(object):
                         self.errors += 1
                     continue
                 mode = st.st_mode
+                if IS_WIN and _is_link_like(entry, st):
+                    continue  # junction or symlink: its target is counted where it really lives
                 if stat.S_ISDIR(mode):
                     full = entry.path
                     if full in SKIP_PATHS:
                         continue
-                    if st.st_dev not in self._allowed_devs:
+                    # On Windows DirEntry.stat() reports st_dev = 0, and other drives
+                    # are separate letters anyway, so the device check is POSIX only.
+                    if not IS_WIN and st.st_dev not in self._allowed_devs:
                         continue  # another mounted volume
                     child = Node(entry.name, node, True)
                     child.mtime = st.st_mtime

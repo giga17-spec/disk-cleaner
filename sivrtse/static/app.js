@@ -335,18 +335,72 @@ function renderCrumbs() {
 
 // ---------------------------------------------------------------- navigation
 
+const ZOOM_MS = 220;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function isInside(child, parent) {
+  const sep = state.platform === "win32" ? "\\" : "/";
+  const base = parent.endsWith(sep) ? parent : parent + sep;
+  return child.startsWith(base);
+}
+
+// The tile in the current map that is `path` itself or one of its ancestors.
+function tileFor(path) {
+  for (const t of $("map").querySelectorAll(".tile")) {
+    const p = t.dataset.path;
+    if (p && (p === path || isInside(path, p))) return t;
+  }
+  return null;
+}
+
+const rectOf = (t) => ({ x: t.offsetLeft, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight });
+
+let navToken = 0;
 async function open(path) {
+  const token = ++navToken;
+  const prev = state.current && state.current.path;
+  // Going deeper: remember where the clicked tile sits before the map is replaced.
+  let zoomIn = null;
+  if (prev && path !== prev && isInside(path, prev) && !$("mainScreen").hidden) {
+    const t = tileFor(path);
+    if (t) zoomIn = rectOf(t);
+  }
   try {
     const data = await api("/api/node?path=" + encodeURIComponent(path));
+    if (token !== navToken) return; // a newer click won
     state.root = data.rootPath;
     state.current = data;
     show("mainScreen");
+    $("tooltip").hidden = true;
     renderCrumbs();
     renderSide();
     renderMap();
+    if (zoomIn) zoomFrom(zoomIn, false);
+    else if (prev && isInside(prev, path)) {
+      const t = tileFor(prev);
+      if (t) zoomFrom(rectOf(t), true);
+    }
   } catch (e) {
     toast(e.message, true);
   }
+}
+
+// Animate the map between the full view and one tile's rectangle.
+// in:  the new folder grows out of the tile that was clicked
+// out: the folder we left shrinks back into its tile in the parent
+function zoomFrom(r, out) {
+  const map = $("map");
+  if (reduceMotion || !map.animate || r.w < 1 || r.h < 1) return;
+  const W = map.clientWidth, H = map.clientHeight;
+  const small = `translate(${r.x}px, ${r.y}px) scale(${r.w / W}, ${r.h / H})`;
+  const big = `scale(${W / r.w}, ${H / r.h}) translate(${-r.x}px, ${-r.y}px)`;
+  if (map._anim) map._anim.cancel();
+  map._anim = map.animate(
+    out
+      ? [{ transform: big, opacity: 0.35 }, { transform: "none", opacity: 1 }]
+      : [{ transform: small, opacity: 0.35 }, { transform: "none", opacity: 1 }],
+    { duration: ZOOM_MS, easing: "cubic-bezier(.2,.8,.2,1)" }
+  );
 }
 
 function parentOf(path) {
