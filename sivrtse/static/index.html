@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>სივრცე — დისკის ანალიზი</title>
+<link rel="stylesheet" href="/static/style.css">
+<script>window.TOKEN = "__TOKEN__";</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand" id="brand" title="დასაწყისი">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <rect x="2" y="2" width="11" height="12" rx="2" fill="#6366f1"/>
+      <rect x="14" y="2" width="8" height="7" rx="2" fill="#ec4899"/>
+      <rect x="14" y="10" width="8" height="12" rx="2" fill="#f59e0b"/>
+      <rect x="2" y="15" width="11" height="7" rx="2" fill="#10b981"/>
+    </svg>
+    <span>სივრცე</span>
+  </div>
+  <nav class="crumbs" id="crumbs"></nav>
+  <div class="top-actions">
+    <button class="btn ghost" id="btnUp" title="ზემოთ (Backspace)" disabled>↑ ზემოთ</button>
+    <button class="btn ghost" id="btnRescan" title="თავიდან დასკანერება" hidden>⟳ განახლება</button>
+  </div>
+</header>
+
+<!-- start screen -->
+<section class="screen" id="startScreen">
+  <div class="start">
+    <h1>რომელი დისკი დავასკანერო?</h1>
+    <p class="muted">აირჩიე დისკი ან საქაღალდე. სკანირება მხოლოდ კითხულობს — არაფერს შლის, სანამ შენ არ დაადასტურებ.</p>
+    <div class="volumes" id="volumes"></div>
+    <form class="custom" id="customForm">
+      <input id="customPath" type="text" placeholder="ან ჩაწერე ნებისმიერი საქაღალდის მისამართი, მაგ. ~/Library" spellcheck="false">
+      <button class="btn" type="submit">სკანირება</button>
+    </form>
+    <p class="tip" id="macTip" hidden>
+      Mac-ზე სრულად წასაკითხად: <b>System Settings → Privacy &amp; Security → Full Disk Access</b> → ჩართე Terminal.
+    </p>
+  </div>
+</section>
+
+<!-- scanning screen -->
+<section class="screen" id="scanScreen" hidden>
+  <div class="scanning">
+    <div class="spinner"></div>
+    <h2 id="scanTitle">ვასკანერებ…</h2>
+    <div class="scan-stats">
+      <div><b id="scanBytes">0</b><span>მოძებნილი</span></div>
+      <div><b id="scanFiles">0</b><span>ფაილი</span></div>
+      <div><b id="scanDirs">0</b><span>საქაღალდე</span></div>
+      <div><b id="scanTime">0 წმ</b><span>დრო</span></div>
+    </div>
+    <div class="scan-current" id="scanCurrent"></div>
+    <button class="btn ghost" id="btnCancel">გაჩერება</button>
+  </div>
+</section>
+
+<!-- main view -->
+<section class="screen main" id="mainScreen" hidden>
+  <div class="map-wrap">
+    <div class="map" id="map"></div>
+  </div>
+  <aside class="side">
+    <div class="side-head">
+      <div class="side-title" id="sideTitle"></div>
+      <div class="side-size" id="sideSize"></div>
+      <div class="usage" id="usage"></div>
+    </div>
+    <div class="legend">
+      <span class="lg safe">ქეში / უსაფრთხო</span>
+      <span class="lg review">გადახედე</span>
+      <span class="lg leftover">დარჩენილი</span>
+      <span class="lg unused">დიდხანს უმოქმედო</span>
+      <span class="lg system">სისტემური</span>
+    </div>
+    <ul class="list" id="list"></ul>
+    <div class="selbar" id="selbar" hidden>
+      <div><b id="selCount">0</b> მონიშნული · <b id="selSize">0</b></div>
+      <div class="selbar-actions">
+        <button class="btn ghost small" id="btnClearSel">გაუქმება</button>
+        <button class="btn danger" id="btnDelete">წაშლა…</button>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<div class="tooltip" id="tooltip" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<div class="modal-bg" id="modal" hidden>
+  <div class="modal">
+    <h3>წაშლა</h3>
+    <ul class="modal-list" id="modalList"></ul>
+    <div class="modal-total">სულ: <b id="modalTotal"></b></div>
+    <label class="opt"><input type="radio" name="mode" value="trash" checked>
+      <span><b>ნაგვის ყუთში გადატანა</b><br><small>აღდგენა შესაძლებელია, სივრცე გათავისუფლდება ნაგვის დაცლის შემდეგ</small></span></label>
+    <label class="opt"><input type="radio" name="mode" value="permanent">
+      <span><b>სამუდამოდ წაშლა</b><br><small>აღდგენა შეუძლებელია</small></span></label>
+    <div class="modal-actions">
+      <button class="btn ghost" id="btnModalCancel">გაუქმება</button>
+      <button class="btn danger" id="btnModalOk">წაშლა</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
