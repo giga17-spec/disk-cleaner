@@ -123,6 +123,8 @@ def node_json(node, depth, now):
         lu = hints.mac_last_used(path)
         if lu:
             last_used = lu
+    if last_used and last_used < hints.MIN_VALID_TIME:
+        last_used = None  # unknown, not "50 years ago"
     d = {
         "name": node.name if node.parent is not None else path,
         "path": path,

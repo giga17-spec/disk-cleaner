@@ -25,6 +25,8 @@ IS_WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 
 DAY = 86400.0
+# Timestamps before this are fake (many packages ship files dated 1970-01-01).
+MIN_VALID_TIME = 631152000  # 1990-01-01
 
 # ---------------------------------------------------------------- file kinds
 
@@ -349,6 +351,8 @@ def age_text(seconds):
 def hint_for(path, name, is_dir, size, last_used, now=None):
     """Return {"level": ..., "text": ...} or None."""
     now = now or time.time()
+    if last_used and last_used < MIN_VALID_TIME:
+        last_used = None
 
     if is_system_path(path):
         return {"level": "system", "text": "სისტემური ფაილები — არ წაშალო"}
